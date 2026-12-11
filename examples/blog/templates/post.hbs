@@ -1,0 +1,20 @@
+<article class="post">
+    <header>
+        <h1>{{post.title}}</h1>
+        {{> post-meta post}}
+    </header>
+    {{#if contents}}
+    <nav class="contents" aria-label="Contents">
+        <ol>
+            {{#each contents}}
+            <li class="level-{{level}}"><a href="#{{id}}">{{text}}</a></li>
+            {{/each}}
+        </ol>
+    </nav>
+    {{/if}}
+    {{{post.html}}}
+</article>
+<nav class="neighbours">
+    {{#if post.older}}<a rel="prev" href="{{post.older.url}}">← {{post.older.title}}</a>{{else}}<span></span>{{/if}}
+    {{#if post.newer}}<a rel="next" href="{{post.newer.url}}">{{post.newer.title}} →</a>{{/if}}
+</nav>

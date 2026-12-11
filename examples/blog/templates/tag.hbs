@@ -1,0 +1,7 @@
+<h1>#{{tag.name}}</h1>
+<p class="lede">{{plural tag.posts.length "post" "posts"}} with this tag.</p>
+<ol class="post-list">
+    {{#each tag.posts}}
+    {{> post-summary}}
+    {{/each}}
+</ol>

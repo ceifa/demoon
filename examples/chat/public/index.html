@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>demoon chat</title>
+        <style>
+            :root {
+                color-scheme: light dark;
+                --ground: light-dark(#f6f5f1, #17181c);
+                --surface: light-dark(#ffffff, #202227);
+                --line: light-dark(#dedbd2, #33363d);
+                --text: light-dark(#22242a, #e7e6e1);
+                --muted: light-dark(#777a83, #8d909a);
+                --accent: light-dark(#2f4fd8, #8ea2ff);
+                --danger: light-dark(#b3261e, #ff8a80);
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                height: 100dvh;
+                display: grid;
+                grid-template: auto 1fr auto / 1fr minmax(0, 13rem);
+                grid-template-areas: 'header header' 'log members' 'form form';
+                background: var(--ground);
+                color: var(--text);
+                font:
+                    15px/1.5 system-ui,
+                    sans-serif;
+            }
+            header {
+                grid-area: header;
+                display: flex;
+                align-items: baseline;
+                gap: 0.75rem;
+                padding: 0.75rem 1rem;
+                border-bottom: 1px solid var(--line);
+                background: var(--surface);
+            }
+            header h1 {
+                margin: 0;
+                font-size: 1rem;
+            }
+            header span {
+                color: var(--muted);
+                font-size: 0.85rem;
+            }
+            #status::before {
+                content: '●';
+                margin-right: 0.35em;
+                color: var(--danger);
+            }
+            #status.online::before {
+                color: #2e9e5b;
+            }
+            #log {
+                grid-area: log;
+                overflow-y: auto;
+                margin: 0;
+                padding: 1rem;
+                list-style: none;
+            }
+            #log li {
+                padding: 0.1rem 0;
+                overflow-wrap: anywhere;
+            }
+            #log time {
+                color: var(--muted);
+                font-size: 0.75rem;
+                margin-right: 0.5rem;
+                font-variant-numeric: tabular-nums;
+            }
+            #log b {
+                color: var(--accent);
+            }
+            #log .event,
+            #log .notice {
+                color: var(--muted);
+                font-style: italic;
+            }
+            #log .error {
+                color: var(--danger);
+            }
+            aside {
+                grid-area: members;
+                padding: 1rem;
+                border-left: 1px solid var(--line);
+                overflow-y: auto;
+            }
+            aside h2 {
+                margin: 0 0 0.5rem;
+                font-size: 0.75rem;
+                text-transform: uppercase;
+                letter-spacing: 0.08em;
+                color: var(--muted);
+            }
+            aside ul {
+                margin: 0;
+                padding: 0;
+                list-style: none;
+            }
+            aside li.me {
+                font-weight: 600;
+            }
+            form {
+                grid-area: form;
+                display: flex;
+                gap: 0.5rem;
+                padding: 0.75rem 1rem;
+                border-top: 1px solid var(--line);
+                background: var(--surface);
+            }
+            input,
+            button {
+                font: inherit;
+                color: inherit;
+                padding: 0.5rem 0.75rem;
+                border: 1px solid var(--line);
+                border-radius: 0.5rem;
+                background: var(--ground);
+            }
+            input {
+                flex: 1;
+                min-width: 0;
+            }
+            button {
+                background: var(--accent);
+                border-color: var(--accent);
+                color: var(--surface);
+                cursor: pointer;
+            }
+            @media (max-width: 34rem) {
+                body {
+                    grid-template-columns: 1fr;
+                    grid-template-areas: 'header' 'log' 'form';
+                }
+                aside {
+                    display: none;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <h1 id="room">#lobby</h1>
+            <span id="status">connecting</span>
+            <span>served by Lua, through demoon</span>
+        </header>
+        <ul id="log" aria-live="polite"></ul>
+        <aside>
+            <h2>Here now</h2>
+            <ul id="members"></ul>
+        </aside>
+        <form id="form" autocomplete="off">
+            <input id="text" maxlength="500" placeholder="Say something, or try /help" autofocus />
+            <button>Send</button>
+        </form>
+        <script>
+            const log = document.querySelector('#log')
+            const members = document.querySelector('#members')
+            const status = document.querySelector('#status')
+            const text = document.querySelector('#text')
+            const time = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' })
+
+            let socket
+            let nick = localStorage.getItem('nick') ?? ''
+            let room = new URLSearchParams(location.search).get('room') ?? 'lobby'
+
+            // Everything is put on the page as text nodes, so nothing anybody types is ever markup.
+            function add(kind, at, ...parts) {
+                const item = document.createElement('li')
+                item.className = kind
+                const stamp = document.createElement('time')
+                stamp.textContent = time.format(at ?? Date.now())
+                item.append(stamp, ...parts)
+                const pinned = log.scrollHeight - log.scrollTop - log.clientHeight < 40
+                log.append(item)
+                if (pinned) item.scrollIntoView()
+            }
+
+            function name(value) {
+                const element = document.createElement('b')
+                element.textContent = value
+                return element
+            }
+
+            function show(event) {
+                switch (event.type) {
+                    case 'message':
+                        return add('message', event.at, name(event.from), ' ', event.text)
+                    case 'action':
+                        return add('event', event.at, name(event.from), ' ', event.text)
+                    case 'joined':
+                    case 'left':
+                        return add('event', event.at, name(event.nick), ` ${event.type}`)
+                    case 'renamed':
+                        return add('event', event.at, name(event.from), ' is now ', name(event.to))
+                    case 'notice':
+                        return add('notice', undefined, event.text)
+                    case 'error':
+                        return add('error', undefined, event.message)
+                }
+            }
+
+            function listMembers(names) {
+                members.replaceChildren(
+                    ...names.map((value) => {
+                        const item = document.createElement('li')
+                        item.textContent = value
+                        item.classList.toggle('me', value === nick)
+                        return item
+                    }),
+                )
+            }
+
+            function connect() {
+                socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`)
+                socket.addEventListener('open', () => {
+                    status.textContent = 'online'
+                    status.classList.add('online')
+                    socket.send(JSON.stringify({ type: 'join', room, nick }))
+                })
+                socket.addEventListener('message', ({ data }) => {
+                    const event = JSON.parse(data)
+                    if (event.type === 'welcome') {
+                        nick = event.nick
+                        room = event.room
+                        document.querySelector('#room').textContent = `#${room}`
+                        log.replaceChildren()
+                        event.history.forEach(show)
+                        add('notice', undefined, `You are ${nick}, in #${room}.`)
+                    } else {
+                        if (event.type === 'renamed' && event.from === nick) nick = event.to
+                        show(event)
+                    }
+                    if (event.members) listMembers(event.members)
+                    localStorage.setItem('nick', nick)
+                })
+                socket.addEventListener('close', () => {
+                    status.textContent = 'offline, retrying'
+                    status.classList.remove('online')
+                    setTimeout(connect, 1500)
+                })
+            }
+
+            document.querySelector('#form').addEventListener('submit', (event) => {
+                event.preventDefault()
+                if (text.value.trim() === '' || socket.readyState !== WebSocket.OPEN) return
+                socket.send(JSON.stringify({ type: 'say', text: text.value }))
+                text.value = ''
+            })
+
+            connect()
+        </script>
+    </body>
+</html>

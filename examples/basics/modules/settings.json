@@ -1,0 +1,5 @@
+{
+    "name": "modules",
+    "languages": ["Lua", "JavaScript", "TypeScript"],
+    "nested": { "enabled": true, "nothing": null }
+}

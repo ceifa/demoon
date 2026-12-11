@@ -1,0 +1,38 @@
+{
+  "results": [
+    {
+      "id": 3413829,
+      "name": "Reykjavik",
+      "latitude": 64.13548,
+      "longitude": -21.89541,
+      "elevation": 37,
+      "feature_code": "PPLC",
+      "country_code": "IS",
+      "admin1_id": 3426182,
+      "admin2_id": 3413831,
+      "timezone": "Atlantic/Reykjavik",
+      "population": 118918,
+      "postcodes": [
+        "101",
+        "103",
+        "104",
+        "105",
+        "107",
+        "108",
+        "109",
+        "110",
+        "111",
+        "112",
+        "113",
+        "116",
+        "150",
+        "155"
+      ],
+      "country_id": 2629691,
+      "country": "Iceland",
+      "admin1": "Capital Region",
+      "admin2": "Reykjavíkurborg"
+    }
+  ],
+  "generationtime_ms": 0.12648106
+}

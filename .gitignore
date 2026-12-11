@@ -1,2 +1,7 @@
-node_modules/
-bench/
+/node_modules/
+/examples/node_modules/
+/dist/
+*.tgz
+.DS_Store
+/examples/blog/dist/
+/examples/sales-report/out/

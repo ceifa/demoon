@@ -1,20 +1,39 @@
-name: CI
+name: Publish
 
 on:
-  push:
-      branches: [main]
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
+    # For the provenance statement npm attaches to the package.
+    id-token: write
 
 jobs:
     publish:
         runs-on: ubuntu-latest
 
         steps:
-            - uses: actions/checkout@v2
-            - name: Use Node.js 16.x
-              uses: actions/setup-node@v2
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
               with:
-                  node-version: 16.x
+                  node-version: 26
+                  cache: npm
             - run: npm ci
-            - uses: JS-DevTools/npm-publish@v1
+            - run: npm run lint:nofix
+            - run: npm run typecheck
+            - run: npm test
+
+            # A prerelease goes out as "next", so that `npm install demoon` keeps giving the
+            # latest stable version.
+            - id: channel
+              shell: bash
+              run: |
+                  node -p "'tag=' + (JSON.parse(fs.readFileSync('package.json', 'utf8')).version.includes('-') ? 'next' : 'latest')" >> "$GITHUB_OUTPUT"
+
+            # Publishes only when the version in package.json is not on the registry yet.
+            - uses: JS-DevTools/npm-publish@v4
               with:
                   token: ${{ secrets.NPM_TOKEN }}
+                  tag: ${{ steps.channel.outputs.tag }}
+                  provenance: true

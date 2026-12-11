@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "id": 3448439,
+      "name": "São Paulo",
+      "latitude": -23.5475,
+      "longitude": -46.63611,
+      "elevation": 769,
+      "feature_code": "PPLA",
+      "country_code": "BR",
+      "admin1_id": 3448433,
+      "timezone": "America/Sao_Paulo",
+      "population": 12400232,
+      "postcodes": [
+        "82010-340",
+        "22640-101"
+      ],
+      "country_id": 3469034,
+      "country": "Brazil",
+      "admin1": "São Paulo"
+    }
+  ],
+  "generationtime_ms": 0.11205673
+}

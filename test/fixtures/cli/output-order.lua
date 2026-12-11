@@ -1,0 +1,7 @@
+io.write('lua-partial ')
+console.log('js-line')
+print('lua-print', 1, nil, true)
+process.stdout:write('js-partial ')
+io.write('lua-rest\n')
+io.stderr:write('to-stderr\n')
+io.write('no newline at the end')

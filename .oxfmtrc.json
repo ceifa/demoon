@@ -1,0 +1,17 @@
+{
+    "$schema": "./node_modules/oxfmt/configuration_schema.json",
+    "semi": false,
+    "singleQuote": true,
+    "tabWidth": 4,
+    "printWidth": 120,
+    "ignorePatterns": [
+        "dist",
+        "examples/blog/dist",
+        "examples/sales-report/out",
+        "examples/weather/fixtures",
+        "test/fixtures",
+        "*.md",
+        "*.hbs",
+        "package-lock.json"
+    ]
+}

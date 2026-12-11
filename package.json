@@ -1,18 +1,66 @@
 {
-  "name": "demoon",
-  "version": "0.0.9",
-  "description": "Lua + Node",
-  "main": "src/index.js",
-  "bin": {
-    "demoon": "bin/demoon"
-  },
-  "author": "ceifa",
-  "repository": "github:ceifa/demoon",
-  "license": "ISC",
-  "keywords": [
-    "lua"
-  ],
-  "dependencies": {
-    "wasmoon": "1.15.0"
-  }
+    "name": "demoon",
+    "version": "1.0.0-next.0",
+    "description": "Lua + Node.js: run Lua scripts with the whole Node.js ecosystem at hand",
+    "keywords": [
+        "cli",
+        "lua",
+        "node",
+        "repl",
+        "runtime",
+        "wasm",
+        "wasmoon",
+        "webassembly"
+    ],
+    "homepage": "https://github.com/ceifa/demoon#readme",
+    "bugs": {
+        "url": "https://github.com/ceifa/demoon/issues"
+    },
+    "license": "MIT",
+    "author": "ceifa",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/ceifa/demoon.git"
+    },
+    "bin": {
+        "demoon": "bin/demoon.js"
+    },
+    "files": [
+        "bin",
+        "dist",
+        "lua"
+    ],
+    "type": "module",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./package.json": "./package.json"
+    },
+    "scripts": {
+        "build": "node scripts/build.js",
+        "dev": "node src/cli.ts",
+        "typecheck": "tsc --noEmit",
+        "test": "node --test --test-timeout=60000 \"test/**/*.test.ts\"",
+        "test:examples": "node --test --test-timeout=60000 \"examples/test/**/*.test.ts\"",
+        "lint": "oxfmt --write . && oxlint --fix .",
+        "lint:nofix": "oxfmt --check . && oxlint .",
+        "prepare": "npm run build",
+        "prepublishOnly": "npm run lint:nofix && npm run typecheck && npm test"
+    },
+    "dependencies": {
+        "wasmoon": "2.0.0-next.1"
+    },
+    "devDependencies": {
+        "@types/node": "26.6.12",
+        "oxfmt": "0.82.0",
+        "oxlint": "1.97.0",
+        "typescript": "7.0.2"
+    },
+    "engines": {
+        "node": ">=26"
+    }
 }
