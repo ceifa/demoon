@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { Demoon, type DemoonOptions } from '../src/index.ts'
 
@@ -14,6 +14,18 @@ export async function createLua(options?: DemoonOptions) {
     const lua = <T = any>(code: string): Promise<T> =>
         instance.runString(`local F = ...\n${code}`, { name: '=test', args: [fixtures] })
     return { demoon: instance, lua, [Symbol.dispose]: () => instance.close() }
+}
+
+/** Whether a process can be asked to stop, and gets to say how it went. On Windows it can only be killed. */
+export const graceful = process.platform !== 'win32'
+
+/**
+ * Stops a process: with the signal where there are signals, and otherwise by ending it and
+ * everything it started, which on Windows would be left running and holding its output open.
+ */
+export function stop(child: ChildProcess, signal: NodeJS.Signals = 'SIGINT'): void {
+    if (graceful) child.kill(signal)
+    else if (child.pid !== undefined) spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'])
 }
 
 export interface CliResult {

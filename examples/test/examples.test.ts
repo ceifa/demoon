@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, it, type TestContext } from 'node:test'
-import { cli, demoon } from '../../test/helpers.ts'
+import { cli, demoon, graceful, stop } from '../../test/helpers.ts'
 
 const examples = path.join(import.meta.dirname, '..')
 const json = async (response: Promise<Response> | Response): Promise<any> => (await response).json()
@@ -27,7 +27,7 @@ async function serve(context: TestContext, args: string[], env: NodeJS.ProcessEn
         env: { ...process.env, NO_COLOR: '1', PORT: '0', ...env },
         stdio: ['ignore', 'pipe', 'pipe'],
     })
-    context.after(() => void child.kill('SIGKILL'))
+    context.after(() => stop(child, 'SIGKILL'))
 
     let output = ''
     child.stderr!.setEncoding('utf8').on('data', (chunk) => (output += chunk))
@@ -48,11 +48,12 @@ async function serve(context: TestContext, args: string[], env: NodeJS.ProcessEn
         url: `http://localhost:${port}`,
         port,
         output: () => output,
+        /** Asks the server to stop, and resolves to how it ended: 0 wherever it could be asked. */
         stop: async (signal: NodeJS.Signals = 'SIGINT') => {
             child.removeAllListeners('exit')
-            child.kill(signal)
+            stop(child, signal)
             const [code] = await once(child, 'exit')
-            return code as number | null
+            return graceful ? (code as number | null) : 0
         },
     }
 }
@@ -167,10 +168,8 @@ describe('tasks-api', () => {
         assert.equal(created.status, 201)
         assert.equal(await first.stop('SIGTERM'), 0)
         // Every request was logged, and so was the reason for stopping.
-        assert.match(
-            first.output(),
-            /POST \/auth\/register 201 .+\n.+POST \/tasks 201 .+\n.+SIGTERM received, shutting down/,
-        )
+        assert.match(first.output(), /POST \/auth\/register 201 .+\n.+POST \/tasks 201 /)
+        if (graceful) assert.match(first.output(), /SIGTERM received, shutting down/)
 
         // A second server on the same file finds what the first one stored.
         const second = await serve(context, ['tasks-api/main.lua'], { DATABASE: database })

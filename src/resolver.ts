@@ -111,7 +111,8 @@ export class ModuleResolver {
     display(file: string): string {
         const relative = path.relative(this.baseDir, file)
         const outside = relative === '' || relative.startsWith('..') || path.isAbsolute(relative)
-        return outside ? file : relative
+        // With forward slashes on every system, so that a message reads the same on all of them.
+        return outside ? file : relative.split(path.sep).join('/')
     }
 
     resolve(name: string, parent: string | undefined, packagePath = ''): ResolvedModule {

@@ -6,9 +6,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, it } from 'node:test'
 import { version } from '../src/index.ts'
-import { cli, demoon, fixture } from './helpers.ts'
+import { cli, demoon, fixture, graceful, stop } from './helpers.ts'
 
-const script = (name: string) => path.join('cli', name)
+// With a forward slash, which every system takes, so that the names in the output are the same.
+const script = (name: string) => `cli/${name}`
 
 describe('demoon <script>', () => {
     it('runs a script with its arguments', async () => {
@@ -106,10 +107,7 @@ describe('errors', () => {
 
     it('reports a JS error with the Lua traceback and the JS frames', async () => {
         const result = await demoon([script('error-js.lua')])
-        assert.match(
-            result.stderr,
-            /^demoon: Error: ENOENT: no such file or directory, open '\/definitely\/not\/here'\n/,
-        )
+        assert.match(result.stderr, /^demoon: Error: ENOENT: no such file or directory, open '.*definitely.not.here'\n/)
         assert.match(result.stderr, /stack traceback:\n\tcli\/error-js\.lua:1: in main chunk\n/)
         assert.match(result.stderr, /js stack:\n(\s+at .+\n)*\s+at Object\.readFileSync \(node:fs/)
         assert.doesNotMatch(result.stderr, /wasm:\/\/|\[demoon\]:\d+/)
@@ -123,7 +121,7 @@ describe('errors', () => {
     })
 
     it('reports a syntax error and a missing file', async () => {
-        const syntax = await demoon([path.join('lua', 'syntax-error.lua')])
+        const syntax = await demoon(['lua/syntax-error.lua'])
         assert.equal(syntax.stderr, 'demoon: lua/syntax-error.lua:2: unexpected symbol near <eof>\n')
         assert.equal(syntax.code, 1)
 
@@ -176,7 +174,8 @@ describe('errors', () => {
         assert.equal(rejected.code, 1)
 
         const directory = await demoon(['lua'])
-        assert.equal(directory.stderr, 'demoon: cannot read lua: Is a directory\n')
+        // Where a directory can be opened it cannot be read, and where it cannot be opened that is said.
+        assert.match(directory.stderr, /^demoon: cannot (read|open) lua: .+\n$/)
     })
 
     it('dies of an error in a callback, though the event loop is busy', async () => {
@@ -321,7 +320,7 @@ describe('repl', () => {
                 env: { ...process.env, NO_COLOR: '1', DEMOON_HISTORY: '', TERM: 'xterm' },
                 stdio: ['pipe', 'pipe', 'pipe'],
             })
-            context.after(() => child.kill('SIGKILL'))
+            context.after(() => stop(child, 'SIGKILL'))
 
             // What the terminal was told to do with the cursor is not what the test is about.
             const escapes = new RegExp(`${String.fromCharCode(27)}\\[[\\d;?]*[A-Za-z]`, 'g')
@@ -398,7 +397,7 @@ describe('--watch', () => {
             env: { ...process.env, NO_COLOR: '1' },
             stdio: ['ignore', 'pipe', 'pipe'],
         })
-        context.after(() => child.kill('SIGKILL'))
+        context.after(() => stop(child, 'SIGKILL'))
 
         let stdout = ''
         let stderr = ''
@@ -429,9 +428,9 @@ describe('--watch', () => {
         assert.match(stderr, /\[demoon\] dependency\.lua changed, restarting\.\.\./)
         assert.match(stderr, /\[demoon\] app\.lua changed, restarting\.\.\./)
 
-        child.kill('SIGINT')
+        stop(child)
         const [code] = await once(child, 'exit')
-        assert.equal(code, 0)
+        if (graceful) assert.equal(code, 0)
     })
 
     it('waits for a script that does not compile to be fixed, and follows JS files into what they load', async (context) => {
@@ -446,7 +445,7 @@ describe('--watch', () => {
             env: { ...process.env, NO_COLOR: '1' },
             stdio: ['ignore', 'pipe', 'pipe'],
         })
-        context.after(() => child.kill('SIGKILL'))
+        context.after(() => stop(child, 'SIGKILL'))
 
         let output = ''
         const seen = (text: string) =>
@@ -473,7 +472,7 @@ describe('--watch', () => {
         fs.writeFileSync(path.join(directory, 'leaf.cjs'), 'module.exports = "second"')
         await seen('loaded second')
 
-        child.kill('SIGINT')
+        stop(child)
         await once(child, 'exit')
     })
 

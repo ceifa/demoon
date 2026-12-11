@@ -101,10 +101,11 @@ describe('ModuleResolver', () => {
     })
 
     it('names a chunk relative to the base directory when it can', () => {
-        assert.equal(resolver.display(fixture('lua', 'counter.lua')), path.join('lua', 'counter.lua'))
-        assert.equal(resolver.display('/somewhere/else.lua'), '/somewhere/else.lua')
-        assert.equal(resolver.absolute(path.join('lua', 'counter.lua')), fixture('lua', 'counter.lua'))
-        assert.equal(resolver.absolute('/somewhere/else.lua'), '/somewhere/else.lua')
+        const elsewhere = path.resolve('/somewhere/else.lua')
+        assert.equal(resolver.display(fixture('lua', 'counter.lua')), 'lua/counter.lua')
+        assert.equal(resolver.display(elsewhere), elsewhere)
+        assert.equal(resolver.absolute('lua/counter.lua'), fixture('lua', 'counter.lua'))
+        assert.equal(resolver.absolute(elsewhere), elsewhere)
     })
 
     it('reports the local files it resolves, and not packages or builtins', () => {

@@ -988,7 +988,7 @@ describe('Demoon', () => {
     it('says so when it is given a directory to run', async () => {
         await using demoon = await Demoon.create()
         await assert.rejects(demoon.runFile(fixture('lua')), (error: LuaError) => {
-            assert.match(error.luaMessage, /^cannot read .*lua: Is a directory$/)
+            assert.match(error.luaMessage, /^cannot (read|open) .*lua: /)
             return true
         })
     })
