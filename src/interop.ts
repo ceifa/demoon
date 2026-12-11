@@ -213,7 +213,9 @@ const NAMEWHAT_OFFSET = 8
 const FIELD = 'f'.charCodeAt(0)
 const GLOBAL = 'g'.charCodeAt(0)
 
-/** How deep Lua functions called by JS can nest: Lua, to JS, to Lua, to JS... */
+/** How deep Lua functions called by JS may nest: Lua, to JS, to Lua, to JS... As many as Lua allows C calls. */
+const MAX_NESTED_CALLS = 200
+/** The room made for the threads of those calls, with plenty to spare. */
 const CALLBACK_DEPTH = 10_000
 
 /** How many parameters a Lua function declares, given the JS function that wraps it. */
@@ -264,8 +266,8 @@ export function preserveFunctionIdentity(state: LuaState, arityOf: () => ArityOf
     // A Lua function called by JS while another one is running gets a thread of its own, which
     // wasmoon pushes onto the stack of one shared thread without making room for it first. A Lua
     // stack starts with space for some forty values, so the forty-somethingth nested call wrote
-    // past its end. With the room made here, a recursion through JS callbacks runs until
-    // something that can say so stops it.
+    // past its end. With the room made here, a recursion through JS callbacks runs until the
+    // limit on nested calls stops it.
     if (typeof functions.getCallbackContext === 'function' && typeof module.lua_checkstack === 'function') {
         module.lua_checkstack(functions.getCallbackContext().address, CALLBACK_DEPTH)
     }
@@ -273,11 +275,29 @@ export function preserveFunctionIdentity(state: LuaState, arityOf: () => ArityOf
     // What JS calls: wasmoon's own wrapper, except that a Lua function that returned nothing
     // returns undefined. It carries the same registry reference, which is what makes it a Lua
     // function to `state.async` and to the push below.
+    //
+    // It also counts how deep these calls are nested: Lua, to JS, to Lua, to JS... Each level
+    // costs JS stack, and running out of it in the middle of a crossing is not something that can
+    // be relied on to end well: depending on where the last bit of stack went, the script gets
+    // a clean error, a garbled one, or the process dies. Lua allows itself 200 nested C calls
+    // before it says "C stack overflow", and the same limit is applied here, long before the
+    // stack is short, with an error that `pcall` catches on every system.
+    let nested = 0
     const wrap = (inner: AnyFunction): AnyFunction => {
         if (typeof reference !== 'symbol') return inner
         const wrapper = (...args: unknown[]): unknown => {
-            const result = inner(...args)
-            return result === null && nil.resultCount === 0 ? undefined : result
+            if (nested >= MAX_NESTED_CALLS) {
+                throw new RangeError(
+                    `stack overflow: more than ${MAX_NESTED_CALLS} calls between Lua and JavaScript are nested in each other`,
+                )
+            }
+            nested++
+            try {
+                const result = inner(...args)
+                return result === null && nil.resultCount === 0 ? undefined : result
+            } finally {
+                nested--
+            }
         }
         const tagged = wrapper as unknown as Record<symbol, unknown>
         tagged[reference] = (inner as unknown as Record<symbol, unknown>)[reference]

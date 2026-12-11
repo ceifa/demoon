@@ -243,14 +243,25 @@ describe('interop', () => {
                 visited = visited + 1
                 if depth > 0 then Array.of(depth - 1):forEach(function(next) walk(next) end) end
             end
-            walk(200)
+            walk(150)
             collectgarbage()
+            -- Deeper than anything should go, it is stopped with an error, at the same depth and
+            -- in the same words on every system, rather than left to run out of stack.
+            local before = visited
             local ok, reason = pcall(walk, 100000)
             collectgarbage()
-            return { visited > 200, ok, tostring(reason), Array.of(1, 2):map(function(n) return n * 2 end):join(',') }`
-        const [visited, ok, reason, after] = await context.lua(code)
-        assert.deepEqual([visited, ok, after], [true, false, '2,4'])
-        assert.match(reason, /stack/i)
+            return {
+                before, visited - before, ok, instanceof(reason, RangeError), tostring(reason),
+                Array.of(1, 2):map(function(n) return n * 2 end):join(','),
+            }`
+        assert.deepEqual(await context.lua(code), [
+            151,
+            201,
+            false,
+            true,
+            'stack overflow: more than 200 calls between Lua and JavaScript are nested in each other',
+            '2,4',
+        ])
     })
 
     it('raises the very table that was raised, with its metatable, after it went through JS', async () => {

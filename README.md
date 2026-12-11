@@ -500,6 +500,11 @@ The two languages disagree in a few places. None is hard, and each will get you 
   they were called, and none of it is lost when the program ends. `os.exit` exits at once, like
   `process.exit`, after writing out the files Lua still has open.
 
+- **Calls between Lua and JS nest up to 200 deep.** A Lua function that JS calls, which calls
+  JS, which calls a Lua function, and so on: a recursion that goes through a JS callback at every
+  level. Past 200, the call raises a "stack overflow" error that `pcall` catches, as Lua's own
+  limit on nested C calls does.
+
 - **C modules cannot be loaded.** Lua runs as WebAssembly, so LuaRocks packages written in C are
   out of reach; the ones written in Lua work, and Node.js usually has the rest.
 
