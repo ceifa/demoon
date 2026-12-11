@@ -108,7 +108,10 @@ describe('errors', () => {
     it('reports a JS error with the Lua traceback and the JS frames', async () => {
         const result = await demoon([script('error-js.lua')])
         assert.match(result.stderr, /^demoon: Error: ENOENT: no such file or directory, open '.*definitely.not.here'\n/)
-        assert.match(result.stderr, /stack traceback:\n\tcli\/error-js\.lua:1: in main chunk\n/)
+        assert.match(
+            result.stderr,
+            /stack traceback:\n\t\[C\]: in field 'readFileSync'\n\tcli\/error-js\.lua:1: in main chunk\n/,
+        )
         assert.match(result.stderr, /js stack:\n(\s+at .+\n)*\s+at Object\.readFileSync \(node:fs/)
         assert.doesNotMatch(result.stderr, /wasm:\/\/|\[demoon\]:\d+/)
         assert.equal(result.code, 1)
@@ -137,6 +140,7 @@ describe('errors', () => {
             [
                 'demoon: lua/throws.lua:2: module failure',
                 'stack traceback:',
+                "\t[C]: in global 'error'",
                 "\tlua/throws.lua:2: in local 'fail'",
                 '\tlua/throws.lua:4: in main chunk',
                 "\t[demoon]: in function 'require'",
@@ -153,8 +157,9 @@ describe('errors', () => {
             [
                 'demoon: cli/error-awaited.lua:2: inside the task',
                 'stack traceback:',
+                "\t[C]: in global 'error'",
                 '\tcli/error-awaited.lua:2: in function <cli/error-awaited.lua:1>',
-                'raised again from:',
+                "\t[C]: in method 'await'",
                 '\tcli/error-awaited.lua:5: in main chunk',
                 '',
             ].join('\n'),

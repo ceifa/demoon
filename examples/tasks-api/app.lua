@@ -28,7 +28,7 @@ return function(config)
     app:get('/', function(req, res)
         res:json({
             name = 'tasks-api',
-            runtime = ('demoon %s (%s, Node.js %s)'):format(demoon.version, _VERSION, process.version),
+            runtime = ('demoon %s (%s, Node.js %s)'):format(demoon.versions.demoon, _VERSION, process.version),
             uptime = math.floor(process.uptime()),
         })
     end)

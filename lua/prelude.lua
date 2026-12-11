@@ -140,65 +140,10 @@ setmetatable(_G, {
     end,
 })
 
--- JS's `new`, `typeof` and `instanceof`. A nil is what JS calls undefined; `null`, the value a JS
--- null arrives as and is sent with, is an 'object' as it is there.
-new = host.construct
+-- JS's `typeof` and `instanceof`. A nil is what JS calls undefined; `null`, the value a JS null
+-- arrives as and is sent with, is an 'object' as it is there.
 typeof = host.typeof
 instanceof = host.instanceof
-
--- How many parameters the function behind each `async` function declares. The function `async`
--- returns takes any number of them, and JS code that asks a callback for its `length`, as Express
--- does to recognise an error handler, is asking about the one that was written.
-local arities = setmetatable({}, { __mode = 'k' })
-
-local makeAsync = async
-
-function async(fn)
-    local wrapped = makeAsync(fn)
-    if type(fn) == 'function' then arities[wrapped] = getinfo(fn, 'u').nparams end
-    return wrapped
-end
-
--- `await(value)` is `value:await()` for a promise and the value itself for anything else, as in JS.
-function await(value)
-    if jsKind(value) == 'js_promise' then return value:await() end
-    return value
-end
-
--- A Buffer and a typed array are numbered from 1, like the arrays they resemble. Reading one is
--- seen to on the host side; assigning to one and walking it go through the metatable that every
--- JS object shares, whose two entries are wrapped here.
-do
-    local proxies = getmetatable_raw(host)
-    local wrapped = host.indexedMetamethods(proxies.__newindex, proxies.__pairs)
-    proxies.__newindex, proxies.__pairs = wrapped.newindex, wrapped.pairs
-end
-
--- Lua keeps what is written to a file in a buffer of its own until the file is closed, which a
--- program that simply ends never does. The files that were opened are remembered here, for as
--- long as they are reachable, so that the host can have them written out when the process exits.
-local openFiles = setmetatable({}, { __mode = 'k' })
-
-do
-    local open, tmpfile, output = io.open, io.tmpfile, io.output
-
-    local function remember(file, ...)
-        if file then openFiles[file] = true end
-        return file, ...
-    end
-
-    function io.open(...)
-        return remember(open(...))
-    end
-
-    function io.tmpfile()
-        return remember(tmpfile())
-    end
-
-    function io.output(...)
-        return remember(output(...))
-    end
-end
 
 function os.exit(code)
     if code == nil or code == true then
@@ -468,7 +413,6 @@ require, import = moduleFunctions(nil)
 --------------------------------------------------------------------------------------------------
 
 demoon = {
-    version = host.version,
     versions = { demoon = host.version, wasmoon = host.wasmoonVersion, lua = _VERSION, node = js.process.version },
     inspect = inspect,
     sleep = host.sleep,
@@ -548,13 +492,6 @@ function internals.compileString(code, name)
     return { chunk = chunk, error = reason }
 end
 
--- Writes out what is buffered for every file Lua still has open.
-function internals.flush()
-    for file in next, openFiles do
-        if io.type(file) == 'file' then pcall(file.flush, file) end
-    end
-end
-
 function internals.setMain(path)
     demoon.main = path
 end
@@ -569,11 +506,6 @@ function internals.setArgs(script, args, options)
         list[index - count - 1] = options[index]
     end
     arg = list
-end
-
--- The `length` of the JS function that wraps a Lua one.
-function internals.arity(fn)
-    return arities[fn] or getinfo(fn, 'u').nparams
 end
 
 function internals.require(name)

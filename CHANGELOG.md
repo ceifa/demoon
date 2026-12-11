@@ -15,8 +15,8 @@ Node.js 26.
   loaded once however many tasks ask for it. `import(name)` is JS's dynamic import.
 - Every file has `__filename` and `__dirname`.
 - JS globals are Lua globals: `console`, `fetch`, `JSON`, `process`, `URL`, timers and the rest.
-  `Promise` and `Error` are the JS classes; `new`, `typeof`, `instanceof`, `await` and `null`
-  say what Lua has no syntax for.
+  `Promise` and `Error` are the JS classes; `typeof`, `instanceof` and `null` say what Lua has
+  no syntax for.
 - `nil` is `undefined` to JavaScript and `null` is `null`, in arguments and in results. A JS
   function always returns one value, `nil` for `undefined`.
 - Functions keep their identity across the boundary, in both directions, so listeners can be
@@ -25,9 +25,7 @@ Node.js 26.
   raised: a table is that very table, with its metatable, whether it came back out of a callback
   or out of a promise.
 - A `Buffer` and a typed array are numbered from 1, like an array.
-- A method is called with `:` or with `.`, and its arguments are what is in the parentheses in
-  both cases, an argument that is the object itself included.
-- The `demoon` table: `version`, `versions`, `main`, `sleep`, `each`, `method`, `inspect`,
+- The `demoon` table: `versions`, `main`, `sleep`, `each`, `method`, `inspect`,
   `resolve`.
 - `print` shows JS objects the way Node.js does. Output is unbuffered and synchronous, so Lua's
   and JS's come out in the order they were written, and files left open are written out on exit.

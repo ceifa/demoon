@@ -2,20 +2,7 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { describe, it } from 'node:test'
 import { LuaError, LuaReturn, LuaTimeoutError } from 'wasmoon'
-import fs from 'node:fs'
-import { formatError, isIndexableFunction, wasmoonVersion } from '../src/index.ts'
-
-describe('the wasmoon underneath', () => {
-    it('is the version the interop layer was written against', () => {
-        // src/interop.ts reaches into parts of wasmoon that are not its public interface, which
-        // is why package.json names one exact version. A different one here means that file has
-        // to be read again, with the tests in runtime.test.ts as the measure, before this
-        // expectation is changed to match.
-        assert.equal(wasmoonVersion, '2.0.0-next.1')
-        const manifest = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
-        assert.equal(manifest.dependencies.wasmoon, '2.0.0-next.1')
-    })
-})
+import { formatError, isIndexableFunction } from '../src/index.ts'
 
 describe('isIndexableFunction', () => {
     it('is true for classes, old and new', () => {

@@ -26,12 +26,12 @@ print(url.hostname, url.searchParams:get('q'), tonumber(url.searchParams:get('pa
 url.searchParams:set('page', 3)
 print(tostring(url))
 
--- `Class.new(...)` constructs, and so does `new(Class, ...)`.
+-- `Class.new(...)` constructs.
 local map = Map.new()
 map:set('answer', 42)
 print('Map:', map:get('answer'), map.size, instanceof(map, Map), typeof(map))
 
-local date = new(Date, Date.UTC(2026, 0, 15))
+local date = Date.new(Date.UTC(2026, 0, 15))
 print(date:toISOString(), date:getUTCFullYear())
 
 --------------------------------------------------------------------------------------------------

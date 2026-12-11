@@ -1,8 +1,7 @@
 {
     "compilerOptions": {
         "target": "esnext",
-        "module": "esnext",
-        "moduleResolution": "bundler",
+        "module": "nodenext",
         "lib": ["esnext"],
         "types": ["node"],
         "strict": true,

@@ -12,7 +12,7 @@ import {
     LuaRuntime,
     type LuaState,
 } from 'wasmoon'
-import { type ArityOf, indexedMetamethods, installInterop, moduleValue } from './interop.ts'
+import { installInterop, moduleValue } from './interop.ts'
 import { ModuleResolver } from './resolver.ts'
 
 const require = createRequire(import.meta.url)
@@ -51,8 +51,6 @@ interface Internals {
     compileString(code: string, name: string): Compiled
     setMain(path: string): void
     setArgs(script: string, args: readonly string[], options: readonly string[]): void
-    flush(): void
-    arity(fn: LuaFunction): number
     require: LuaFunction
     replCompile(code: string): ReplChunk
     complete(line: string): ReplCompletions
@@ -77,19 +75,12 @@ export interface DemoonOptions {
 }
 
 /**
- * The part of wasmoon's `CreateStateOptions` that is the embedder's to decide. Spelled out field
- * by field rather than picked, so that each stays optional even for a consumer whose TypeScript
- * cannot make sense of wasmoon's own declarations and sees `any` in their place.
+ * The part of wasmoon's `CreateStateOptions` that is the embedder's to decide: `limits` (what
+ * every run may use before it is interrupted: `timeout`, `maxInstructions`, `signal`), `memory`
+ * (`{ max }` caps what the state may allocate, `{ trace }` only measures it), `gc` and `onWarn`
+ * (where wasmoon's diagnostics go, by default `console.warn`).
  */
-export interface StateOptions {
-    /** What every run may use before it is interrupted: `timeout`, `maxInstructions`, `signal`. */
-    limits?: CreateStateOptions['limits']
-    /** `{ max }` caps what the state may allocate, `{ trace }` only measures it. */
-    memory?: CreateStateOptions['memory']
-    gc?: CreateStateOptions['gc']
-    /** Where wasmoon's diagnostics go. Defaults to `console.warn`. */
-    onWarn?: CreateStateOptions['onWarn']
-}
+export type StateOptions = Pick<CreateStateOptions, 'limits' | 'memory' | 'gc' | 'onWarn'>
 
 export interface RunStringOptions {
     /** The chunk name used in error messages. Defaults to `=(demoon)`. */
@@ -119,27 +110,12 @@ function toArray(list: unknown): unknown[] {
     throw new TypeError('expected a list of promises')
 }
 
-/** What each open state has to do before the process exits. One listener serves them all. */
-const flushes = new Set<() => void>()
-
-function flushOnExit(flush: () => void): void {
-    if (flushes.size === 0 && process.listeners('exit').every((listener) => listener !== runFlushes)) {
-        process.on('exit', runFlushes)
-    }
-    flushes.add(flush)
-}
-
-function runFlushes(): void {
-    for (const flush of flushes) flush()
-}
-
 let stdioIsSynchronous = false
 
 /**
- * Lua writes to standard output with a system call, there and then. Node.js writes to it through
- * a stream, and for that puts a pipe in non-blocking mode, which is a property of the pipe and
- * not of who writes to it: from then on a write by Lua to a pipe that is full fails instead of
- * waiting, and what it was writing is gone.
+ * Lua writes to standard output with a system call, there and then, and waits when a pipe is
+ * full. Node.js writes to a pipe through a stream that does not wait: what does not fit is kept
+ * for later, behind whatever Lua writes in the meantime, and is dropped by a `process.exit`.
  *
  * So the streams are made synchronous, as they already are for a file and a terminal, and as
  * Node.js itself makes pipes on Windows. A program that prints from both languages then gets its
@@ -215,8 +191,6 @@ export class Demoon {
     readonly resolver: ModuleResolver
 
     private readonly internals: Internals
-    /** Set once the prelude has run, which is also the first moment a Lua function can cross. */
-    private arity: ArityOf | undefined
 
     /** Loads the Lua runtime and prepares a state. */
     static async create(options: DemoonOptions = {}): Promise<Demoon> {
@@ -236,7 +210,7 @@ export class Demoon {
             objects: 'proxy',
             onAsyncError: options.onAsyncError,
         })
-        installInterop(this.state, () => this.arity)
+        installInterop(this.state)
 
         // The combinators take a Lua table, which is an object and not an array when it is empty.
         // `create` is how wasmoon spells `new`, and stays for the code that knows it by that name.
@@ -253,8 +227,6 @@ export class Demoon {
         this.state.set('Error', withExtras(Error, { create: (message?: string) => new Error(message) }))
         this.state.set('__demoon_host', this.createHost())
         this.internals = this.state.doStringSync<Internals>(fs.readFileSync(PRELUDE, 'utf8'), { name: '=[demoon]' })
-        this.arity = this.internals.arity
-        flushOnExit(this.flush)
     }
 
     /** What the prelude calls back into. Everything Lua needs from Node goes through here. */
@@ -283,21 +255,12 @@ export class Demoon {
             display: (file: string) => resolver.display(file),
             dirname: (file: string) => path.dirname(file),
 
-            construct: (constructor: unknown, ...args: unknown[]) => {
-                if (typeof constructor !== 'function') {
-                    throw new TypeError(
-                        `new expects a class, got ${constructor === null ? 'null' : typeof constructor}`,
-                    )
-                }
-                return Reflect.construct(constructor, args)
-            },
             typeof: (value: unknown) => typeof value,
             instanceof: (value: unknown, constructor: unknown) =>
                 typeof constructor === 'function' && value instanceof constructor,
 
             sleep: (milliseconds: number) => sleep(milliseconds),
             iterator,
-            indexedMetamethods,
             method: (fn: unknown) => {
                 if (typeof fn !== 'function') throw new TypeError(`demoon.method expects a function, got ${typeof fn}`)
                 return function (this: unknown, ...args: unknown[]) {
@@ -379,21 +342,8 @@ export class Demoon {
         return { completions: Object.values(completions ?? {}), expression }
     }
 
-    /**
-     * Writes out what Lua has buffered for the files it has open. Closing a file does it, and so
-     * does closing the state, but a process that exits does neither: this runs when it does.
-     */
-    private readonly flush = (): void => {
-        try {
-            if (!this.state.isClosed()) this.internals.flush()
-        } catch {
-            // The process is on its way out, and has nobody left to tell.
-        }
-    }
-
     /** Closes the state. Lua functions that JS still holds can no longer be called afterwards. */
     close(): void {
-        flushes.delete(this.flush)
         this.runtime.close()
     }
 

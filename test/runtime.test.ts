@@ -28,9 +28,9 @@ describe('globals', () => {
         assert.equal('leaked_from_lua' in globalThis, false)
     })
 
-    it('provides new, typeof and instanceof', async () => {
+    it('provides typeof and instanceof, next to the new of a class', async () => {
         using context = await createLua()
-        assert.equal(await context.lua('return new(Date, 0):toISOString()'), '1970-01-01T00:00:00.000Z')
+        assert.equal(await context.lua('return Date.new(0):toISOString()'), '1970-01-01T00:00:00.000Z')
         assert.equal(await context.lua('return Date.new(86400000):getUTCDate()'), 2)
         assert.deepEqual(
             await context.lua(
@@ -38,13 +38,12 @@ describe('globals', () => {
             ),
             ['number', 'string', 'object', 'function', 'undefined', 'object'],
         )
-        assert.equal(await context.lua('return instanceof(new(Map), Map) and not instanceof(new(Map), Set)'), true)
-        await assert.rejects(context.lua('new("nope")'), /new expects a class, got string/)
+        assert.equal(await context.lua('return instanceof(Map.new(), Map) and not instanceof(Map.new(), Set)'), true)
     })
 
     it('describes itself in the demoon table', async () => {
         using context = await createLua()
-        assert.equal(await context.lua('return demoon.version'), version)
+        assert.equal(await context.lua('return demoon.versions.demoon'), version)
         assert.equal(
             await context.lua('return demoon.versions.lua == _VERSION and demoon.versions.node'),
             process.version,
@@ -146,7 +145,7 @@ describe('interop', () => {
             for _, Animal in ipairs({ js.Animal, js.getAnimal() }) do
                 local rex = Animal.new('Rex', 'woof')
                 results[#results + 1] = rex:speak() .. '/' .. rex.loud .. '/' .. Animal.create('Any'):speak()
-                results[#results + 1] = new(Animal, 'Tom', 'meow'):speak()
+                results[#results + 1] = Animal.new('Tom', 'meow'):speak()
                 results[#results + 1] = instanceof(rex, Animal)
             end
             results[#results + 1] = js.Animal.count
@@ -189,7 +188,7 @@ describe('interop', () => {
         const code = `${js}
             local f = function() return 'original' end
             local back = js.echo(f)[1]
-            local map = new(Map)
+            local map = Map.new()
             map:set('listener', f)
             return { back == f, map:get('listener') == f, back(), js.kind(back) }`
         assert.deepEqual(await context.lua(code), [true, true, 'original', 'function'])
@@ -218,7 +217,7 @@ describe('interop', () => {
     it('returns nil, and not nothing, from a JS function that returns undefined', async () => {
         using context = await createLua()
         const code = `${js}
-            local map = new(Map)
+            local map = Map.new()
             local list = {}
             table.insert(list, 'kept')
             return { select('#', js.undef()), type(map:get('missing')), select('#', map:get('missing')), #list }`
@@ -228,7 +227,7 @@ describe('interop', () => {
     it('keeps a Lua function a function, whatever JS hangs on it', async () => {
         using context = await createLua()
         const code = `${js}
-            local tag = new(Function, 'fn', 'fn.displayName = "tagged"; return fn')
+            local tag = Function.new('fn', 'fn.displayName = "tagged"; return fn')
             local fn = function() return 'still callable' end
             local back = tag(fn)
             return { type(back), back == fn, back() }`
@@ -245,23 +244,17 @@ describe('interop', () => {
             end
             walk(150)
             collectgarbage()
-            -- Deeper than anything should go, it is stopped with an error, at the same depth and
-            -- in the same words on every system, rather than left to run out of stack.
+            -- Deeper than anything should go, it is stopped with the error Lua has for it, long
+            -- before the stack is short, and everything goes on working afterwards.
             local before = visited
             local ok, reason = pcall(walk, 100000)
             collectgarbage()
+            local nested = visited - before
             return {
-                before, visited - before, ok, instanceof(reason, RangeError), tostring(reason),
+                before, nested > 150 and nested <= 200, ok, tostring(reason):match('C stack overflow$'),
                 Array.of(1, 2):map(function(n) return n * 2 end):join(','),
             }`
-        assert.deepEqual(await context.lua(code), [
-            151,
-            201,
-            false,
-            true,
-            'stack overflow: more than 200 calls between Lua and JavaScript are nested in each other',
-            '2,4',
-        ])
+        assert.deepEqual(await context.lua(code), [151, true, false, 'C stack overflow', '2,4'])
     })
 
     it('raises the very table that was raised, with its metatable, after it went through JS', async () => {
@@ -295,29 +288,22 @@ describe('interop', () => {
         assert.deepEqual(await context.lua(code), [true, true, true, 'Failure(E_BUSY)', true, true, true])
     })
 
-    it('tells the receiver of a colon from an argument that happens to be the object', async () => {
+    it('calls a method with a colon or a dot, and takes a first argument that is the object for the receiver', async () => {
         using context = await createLua()
         const code = `
             local results = {}
             local function note(value) results[#results + 1] = value end
 
-            local dotted, coloned, empty = Set.new(), Set.new(), Set.new()
-            dotted.add(dotted)   -- set.add(set): the set is the argument
-            coloned:add(coloned) -- the same, the receiver said with a colon
-            empty:add()          -- set.add(): nothing is the argument
-            note(dotted:has(dotted)) note(dotted.has(dotted)) note(coloned:has(coloned)) note(empty:has(empty))
+            local list = Array.of()
+            list:push('colon') list.push('dot')
+            note(list:join())
 
-            local buffer = Buffer.from('abc')
-            note(buffer.equals(buffer)) note(buffer:equals(buffer)) note(buffer:equals(Buffer.from('abd')))
-            note(#Object.keys(Object)) note(String(globalThis) ~= '')
+            -- The two calls look the same from inside: the object first, as a colon passes it.
+            local dotted, coloned = Set.new(), Set.new()
+            dotted.add(dotted)   -- taken for dotted:add()
+            coloned:add(coloned) -- the set, added to itself
+            note(dotted:has(dotted)) note(coloned:has(coloned))
 
-            -- The same in tail position, where a Lua function would have lost track of its caller.
-            local function tailDot() return dotted.has(dotted) end
-            local function tailColon() return empty:has(empty) end
-            note(tailDot()) note(tailColon())
-
-            -- Where Lua cannot say how the call was written, the object is the receiver, which
-            -- is what handing a method and its object to pcall has always meant.
             local emitter = require('node:events').new()
             local payload
             emitter:on('event', function(value) payload = value end)
@@ -327,21 +313,12 @@ describe('interop', () => {
             emitter.emit('event', emitter) note(payload == emitter)
             emitter:emit('event', emitter) note(payload == emitter)
 
-            -- What a member is has not changed: one function per member, with members of its own.
             note(emitter.on == emitter.on) note(type(Date.now())) note(URL.new('http://host/path').pathname)
             return results`
         assert.deepEqual(await context.lua(code), [
-            true,
-            true,
-            true,
+            'colon,dot',
             false,
             true,
-            true,
-            false,
-            0,
-            true,
-            true,
-            false,
             'through pcall',
             'through a local',
             true,
@@ -399,7 +376,7 @@ describe('interop', () => {
                 type(fromTable), fromTable.code, fromTable.retry.after,
                 type(fromString), tostring(fromString):match('plain$'),
             }`
-        assert.deepEqual(await context.lua(code), ['Error', 'ENOENT', true, 'table', 'E_BUSY', 3, 'userdata', 'plain'])
+        assert.deepEqual(await context.lua(code), ['Error', 'ENOENT', true, 'table', 'E_BUSY', 3, 'string', 'plain'])
     })
 
     it('calls a Lua function synchronously from JS, with its results', async () => {
@@ -416,13 +393,13 @@ describe('demoon.each', () => {
         using context = await createLua()
         const code = `${js}
             local seen = {}
-            for index, entry in demoon.each(new(Map, { { 'a', 1 }, { 'b', 2 } })) do
+            for index, entry in demoon.each(Map.new({ { 'a', 1 }, { 'b', 2 } })) do
                 seen[#seen + 1] = index .. entry[1] .. entry[2]
             end
-            for _, value in demoon.each(new(Set, { 'x', 'y', 'x' })) do seen[#seen + 1] = value end
+            for _, value in demoon.each(Set.new({ 'x', 'y', 'x' })) do seen[#seen + 1] = value end
             for _, value in demoon.each(js.echo(10, 20)) do seen[#seen + 1] = value end
             for _, value in demoon.each(js.countTo(3)) do seen[#seen + 1] = value end
-            for _, char in demoon.each(new(String, 'hé')) do seen[#seen + 1] = char end
+            for _, char in demoon.each(String.new('hé')) do seen[#seen + 1] = char end
             return seen`
         assert.deepEqual(await context.lua(code), ['1a1', '2b2', 'x', 'y', 10, 20, 1, 2, 3, 'h', 'é'])
     })
@@ -477,13 +454,9 @@ describe('demoon.each', () => {
 })
 
 describe('promises', () => {
-    it('awaits at the top level, with :await() and with await()', async () => {
+    it('awaits at the top level', async () => {
         using context = await createLua()
         assert.equal(await context.lua('return Promise.resolve(41):await() + 1'), 42)
-        assert.deepEqual(
-            await context.lua('return { await(Promise.resolve("p")), await("plain"), await(nil) == nil }'),
-            ['p', 'plain', true],
-        )
     })
 
     it('sleeps', async () => {
@@ -531,7 +504,7 @@ describe('promises', () => {
             return {
                 promise:await(), created:await(), deferred.promise:await(),
                 instanceof(promise, Promise), instanceof(created, Promise), instanceof({}, Promise),
-                new(Promise, function(resolve) resolve('helper') end):await(),
+                Promise.new(function(resolve) resolve('helper') end):await(),
                 failure.message, Error.create('with create').message, instanceof(failure, Error),
                 instanceof(thrown, Error), instanceof(thrown, SyntaxError), instanceof(TypeError.new('t'), Error),
             }`
@@ -608,16 +581,15 @@ describe('promises', () => {
             local fromReject = caught(function() return js.rejects():await() end)
             return {
                 type(fromTable), fromTable.code, #fromTable.details,
-                type(fromString), tostring(fromString):match('plain failure$'), fromString.traceback ~= nil,
+                type(fromString), fromString:match('plain failure$'),
                 instanceof(fromJs, RangeError), fromJs.message, fromReject.message,
             }`
         assert.deepEqual(await context.lua(code), [
             'table',
             'E_CUSTOM',
             2,
-            'userdata',
+            'string',
             'plain failure',
-            true,
             true,
             'out of range',
             'rejected',
@@ -947,7 +919,7 @@ describe('inspect', () => {
             'custom',
         )
         assert.equal(
-            await context.lua(`return demoon.inspect({ map = new(Map, { { 'k', 1 } }) })`),
+            await context.lua(`return demoon.inspect({ map = Map.new({ { 'k', 1 } }) })`),
             `{ map = Map(1) { 'k' => 1 } }`,
         )
         assert.equal(

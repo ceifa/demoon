@@ -200,11 +200,11 @@ A few more are there to say what Lua has no syntax for:
 
 | Global                    | JavaScript                            |
 | ------------------------- | ------------------------------------- |
-| `new(Class, ...)`         | `new Class(...)`; so is `Class.new(...)` |
+| `Class.new(...)`          | `new Class(...)`                      |
 | `typeof(value)`           | `typeof value`                        |
 | `instanceof(value, Class)`| `value instanceof Class`              |
 | `null`                    | `null`                                |
-| `async(fn)`, `await(value)` | see [Async](#async)                 |
+| `async(fn)`, `promise:await()` | see [Async](#async)              |
 | `import(name)`            | `import(name)`                        |
 
 ### Values
@@ -231,8 +231,10 @@ Most values mean the same on both sides. This is what happens to the rest:
 
 A JS object in Lua is the object itself, not a copy: fields are read and written in place, and it
 goes back to JavaScript as the very same object. A method is called with `:` as in Lua, or with
-`.` as in JS: `list:push(1)` and `list.push(1)` are the same call. Either way the method runs on
-the object it was read from, and what is in the parentheses are its arguments.
+`.` as in JS: `list:push(1)` and `list.push(1)` are the same call, and either way the method runs
+on the object it was read from. The one exception is a first argument that is that very object: it
+is taken for the receiver of a `:` and dropped, so `set.add(set)` is `set:add()`, and a set is
+added to itself with `set:add(set)`.
 
 ```lua
 local url = URL.new('https://example.com/search?q=lua&page=2')
@@ -315,8 +317,7 @@ print(user.name)
 ```
 
 `:await()` works at the top level of a script, inside any function it calls, inside `pcall`,
-inside a coroutine. `await(value)` does the same for a promise and returns anything else as it
-is, like the `await` of JS.
+inside a coroutine.
 
 ### Functions that JS calls
 
@@ -403,8 +404,8 @@ traceback in `err.traceback`.
 
 When the error finds its way back into Lua, it is what was raised again, whichever way it came:
 out of a JS function that called a Lua callback, out of a promise, into an Express error handler
-written in Lua. A table is the very table that was raised, metatable and all, and a JS error is
-that error.
+written in Lua. A table is the very table that was raised, metatable and all, a JS error is that
+error, and a string is the string.
 
 ```lua
 local Busy = { __tostring = function(self) return 'busy, retry in ' .. self.retryAfter end }
@@ -414,9 +415,6 @@ local ok, failure = pcall(function() return task():await() end)
 print(ok, failure.code, getmetatable(failure) == Busy, failure)   --> false   E_BUSY   true   busy, retry in 3
 ```
 
-A string that was raised stays inside the `LuaError`, which reads as the string and still has the
-traceback.
-
 An error nobody catches ends the program with exit code 1, after printing what a Lua programmer
 expects to see, whichever language it came from:
 
@@ -424,6 +422,7 @@ expects to see, whichever language it came from:
 $ demoon app.lua
 demoon: Error: ENOENT: no such file or directory, open 'config.json'
 stack traceback:
+	[C]: in field 'readFileSync'
 	lib/config.lua:6: in field 'load'
 	app.lua:3: in main chunk
 js stack:
@@ -437,7 +436,6 @@ would otherwise go unnoticed.
 
 | Field                          | What it is                                                                 |
 | ------------------------------ | -------------------------------------------------------------------------- |
-| `demoon.version`               | the version of demoon                                                      |
 | `demoon.versions`              | `{ demoon, wasmoon, lua, node }`                                           |
 | `demoon.main`                  | the absolute path of the script the program started with, or `nil`         |
 | `demoon.sleep(ms)`             | a promise that resolves after `ms` milliseconds                            |
@@ -500,10 +498,9 @@ The two languages disagree in a few places. None is hard, and each will get you 
   they were called, and none of it is lost when the program ends. `os.exit` exits at once, like
   `process.exit`, after writing out the files Lua still has open.
 
-- **Calls between Lua and JS nest up to 200 deep.** A Lua function that JS calls, which calls
+- **Calls between Lua and JS nest some 200 deep.** A Lua function that JS calls, which calls
   JS, which calls a Lua function, and so on: a recursion that goes through a JS callback at every
-  level. Past 200, the call raises a "stack overflow" error that `pcall` catches, as Lua's own
-  limit on nested C calls does.
+  level. Past that, the call raises Lua's "C stack overflow" error, which `pcall` catches.
 
 - **C modules cannot be loaded.** Lua runs as WebAssembly, so LuaRocks packages written in C are
   out of reach; the ones written in Lua work, and Node.js usually has the rest.
