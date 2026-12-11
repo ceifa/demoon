@@ -1,0 +1,12 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "categories": {
+        "correctness": "error",
+        "suspicious": "warn"
+    },
+    "rules": {
+        "unicorn/consistent-function-scoping": "off",
+        "typescript/no-extraneous-class": "off"
+    },
+    "ignorePatterns": ["dist", "test/fixtures", "examples/node_modules", "examples/blog/dist"]
+}

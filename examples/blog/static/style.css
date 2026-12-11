@@ -1,0 +1,228 @@
+:root {
+    color-scheme: light dark;
+    --ground: light-dark(#faf8f3, #16171b);
+    --text: light-dark(#24262b, #e4e2dc);
+    --muted: light-dark(#6d7079, #9295a0);
+    --line: light-dark(#e2ded3, #2f3138);
+    --accent: light-dark(#3b3fbf, #a3a8ff);
+    --code-ground: light-dark(#f0ede4, #1e2026);
+    --keyword: light-dark(#a13d7d, #f08fc8);
+    --string: light-dark(#3f7a36, #a6d78f);
+    --number: light-dark(#a35a12, #f0b572);
+    --comment: light-dark(#8a8d96, #777a85);
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0 auto;
+    padding: 0 1.25rem;
+    max-width: 44rem;
+    background: var(--ground);
+    color: var(--text);
+    font:
+        1.0625rem/1.65 Charter,
+        'Bitstream Charter',
+        'Sitka Text',
+        Cambria,
+        serif;
+}
+
+a {
+    color: var(--accent);
+    text-underline-offset: 0.15em;
+}
+
+h1,
+h2,
+h3,
+.site-header,
+.site-footer,
+.meta,
+.contents,
+.neighbours {
+    font-family: system-ui, sans-serif;
+}
+
+h1 {
+    font-size: 2rem;
+    line-height: 1.2;
+    margin: 2.5rem 0 0.5rem;
+}
+
+h2 {
+    font-size: 1.3rem;
+    margin: 2.25rem 0 0.5rem;
+}
+
+h3 {
+    font-size: 1.05rem;
+    margin: 1.75rem 0 0.25rem;
+}
+
+.site-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+    padding: 1.25rem 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.site-title {
+    font-weight: 700;
+    color: var(--text);
+    text-decoration: none;
+}
+
+.site-header nav {
+    display: flex;
+    gap: 1rem;
+}
+
+.lede,
+.meta {
+    color: var(--muted);
+}
+
+.meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.9rem;
+    margin: 0.25rem 0 1rem;
+    font-size: 0.85rem;
+}
+
+.tag {
+    color: var(--muted);
+    text-decoration: none;
+}
+
+.tag:hover {
+    color: var(--accent);
+}
+
+.post-list {
+    list-style: none;
+    padding: 0;
+}
+
+.post-list li + li {
+    margin-top: 2rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line);
+}
+
+.post-list h2 a {
+    color: var(--text);
+    text-decoration: none;
+}
+
+.contents {
+    margin: 1.5rem 0;
+    padding: 0.75rem 1rem;
+    border-left: 3px solid var(--line);
+    font-size: 0.9rem;
+}
+
+.contents ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.contents .level-3 {
+    padding-left: 1rem;
+}
+
+pre,
+code {
+    font:
+        0.875em/1.55 ui-monospace,
+        'Cascadia Code',
+        Menlo,
+        Consolas,
+        monospace;
+}
+
+code {
+    padding: 0.1em 0.3em;
+    border-radius: 0.25rem;
+    background: var(--code-ground);
+}
+
+pre {
+    padding: 1rem 1.1rem;
+    border-radius: 0.5rem;
+    background: var(--code-ground);
+    overflow-x: auto;
+}
+
+pre code {
+    padding: 0;
+    background: none;
+    font-size: 1em;
+}
+
+.hljs-keyword,
+.hljs-literal,
+.hljs-built_in {
+    color: var(--keyword);
+}
+
+.hljs-string,
+.hljs-attr {
+    color: var(--string);
+}
+
+.hljs-number,
+.hljs-title {
+    color: var(--number);
+}
+
+.hljs-comment {
+    color: var(--comment);
+    font-style: italic;
+}
+
+blockquote {
+    margin: 1.5rem 0;
+    padding-left: 1rem;
+    border-left: 3px solid var(--accent);
+    color: var(--muted);
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95rem;
+}
+
+th,
+td {
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+}
+
+.neighbours {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 3rem 0 0;
+    font-size: 0.9rem;
+}
+
+.site-footer {
+    margin-top: 4rem;
+    padding: 1.5rem 0 3rem;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.site-footer .tag {
+    margin-right: 0.75rem;
+}

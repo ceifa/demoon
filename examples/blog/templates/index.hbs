@@ -1,0 +1,7 @@
+<h1>{{site.title}}</h1>
+<p class="lede">{{site.description}}</p>
+<ol class="post-list">
+    {{#each posts}}
+    {{> post-summary}}
+    {{/each}}
+</ol>

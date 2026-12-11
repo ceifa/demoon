@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="{{site.language}}">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{{#if (eq title site.title)}}{{site.title}}{{else}}{{title}} · {{site.title}}{{/if}}</title>
+        <meta name="description" content="{{description}}" />
+        <link rel="canonical" href="{{site.url}}{{url}}" />
+        <link rel="alternate" type="application/atom+xml" title="{{site.title}}" href="/feed.xml" />
+        <link rel="stylesheet" href="/style.css" />
+    </head>
+    <body>
+        <header class="site-header">
+            <a class="site-title" href="/">{{site.title}}</a>
+            <nav>
+                {{#each navigation}}
+                <a href="{{url}}">{{title}}</a>
+                {{/each}}
+                <a href="/feed.xml">Feed</a>
+            </nav>
+        </header>
+        <main>
+{{#indent 12}}
+{{{body}}}
+{{/indent}}
+        </main>
+        <footer class="site-footer">
+            <p>{{site.description}}</p>
+            <p>
+                {{#each allTags}}
+                <a class="tag" href="{{url}}">#{{name}}</a>
+                {{/each}}
+            </p>
+        </footer>
+    </body>
+</html>

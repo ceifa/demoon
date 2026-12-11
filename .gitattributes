@@ -1,0 +1,3 @@
+# One kind of line ending everywhere. Windows would otherwise check the sources out with CRLF,
+# which the formatter rejects and which ends up inside the strings the tests compare.
+* text=auto eol=lf
