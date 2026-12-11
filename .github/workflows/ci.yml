@@ -12,9 +12,6 @@ jobs:
     test:
         name: Test on ${{ matrix.os }}
         runs-on: ${{ matrix.os }}
-        # Linux and macOS are what demoon is developed on. Windows runs too, to show where it
-        # stands, without deciding whether a change can be merged.
-        continue-on-error: ${{ matrix.os == 'windows-latest' }}
         strategy:
             fail-fast: false
             matrix:

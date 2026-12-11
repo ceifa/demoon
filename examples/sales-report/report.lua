@@ -49,7 +49,9 @@ local function grid(head, alignments, rows)
     local grid = Table.new({
         head = head,
         colAligns = alignments,
-        style = { head = Array(), border = Array('dim'), compact = true },
+        -- Dimmed borders only when chalk would colour too: cli-table3 decides for itself, and
+        -- on Windows it uses colours even when the output is a file or a pipe.
+        style = { head = Array(), border = chalk.level > 0 and Array('dim') or Array(), compact = true },
     })
     for _, row in ipairs(rows) do
         grid:push(row)

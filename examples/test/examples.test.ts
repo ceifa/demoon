@@ -304,7 +304,12 @@ describe('weather', () => {
         assert.match(now.stdout, /^Lisbon, Lisbon District, Portugal \(38\.73, -9\.15, Europe\/Lisbon\)\n/)
         assert.match(now.stdout, /Next 24 hours {2}[▁▂▃▄▅▆▇█]{24} /)
 
+        // No colours asked for, so none in the output: not from chalk, and not from the tables.
+        const escape = String.fromCharCode(27)
+        assert.equal(now.stdout.includes(escape), false)
+
         const forecast = await weather('forecast', 'São Paulo', '--days', '3')
+        assert.equal(forecast.stdout.includes(escape), false)
         assert.match(forecast.stdout, /│ Day\s+│ Conditions\s+│\s+Low │\s+High │/)
         assert.equal(forecast.stdout.match(/°C │/g)?.length, 6)
 

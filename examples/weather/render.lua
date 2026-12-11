@@ -87,6 +87,8 @@ local function dayLabel(date, index)
 end
 
 -- A table without the colours cli-table3 gives its headers: the header is styled here instead.
+-- The borders are dimmed only when chalk would colour too. cli-table3 decides for itself whether
+-- to use colours, and on Windows it decides to even when the output is a file or a pipe.
 local function newTable(head, alignments)
     for index, title in ipairs(head) do
         head[index] = chalk.bold(title)
@@ -94,7 +96,12 @@ local function newTable(head, alignments)
     return Table.new({
         head = head,
         colAligns = alignments,
-        style = { head = Array(), border = Array('dim'), ['padding-left'] = 1, ['padding-right'] = 1 },
+        style = {
+            head = Array(),
+            border = chalk.level > 0 and Array('dim') or Array(),
+            ['padding-left'] = 1,
+            ['padding-right'] = 1,
+        },
     })
 end
 

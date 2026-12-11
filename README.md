@@ -50,7 +50,8 @@ $ demoon server.lua
 
 ## Install
 
-demoon needs [Node.js](https://nodejs.org) 26 or newer. There is no Lua to install.
+demoon needs [Node.js](https://nodejs.org) 26 or newer, on Linux, macOS or Windows. There is no Lua
+to install.
 
 ```sh
 $ npm install -g demoon@next    # as a command
