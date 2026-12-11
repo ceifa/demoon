@@ -422,6 +422,15 @@ function raisedValue(state: LuaState, error: LuaError): unknown {
 export function installInterop(state: LuaState, arityOf: () => ArityOf | undefined): void {
     preserveFunctionIdentity(state, arityOf)
 
+    // wasmoon builds the metatable of each kind of value the first time one crosses. When the
+    // first error to cross is "Maximum call stack size exceeded", there is no stack left to
+    // build it with: it is left half made, and every error after it reads as `js_error: 0x...`.
+    // One value of each kind crosses here, while there is room.
+    for (const sample of [new Error('sample'), Promise.resolve(), {}, () => {}, null]) {
+        state.set('__demoon_sample', sample)
+    }
+    state.set('__demoon_sample', undefined)
+
     // A Lua function returns what it returned, null included. wasmoon turns the null of an
     // asynchronous one into undefined, for states where nil itself reads as null.
     const runAnchored = state.runAnchored.bind(state)

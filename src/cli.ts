@@ -12,6 +12,16 @@ import { detachFromParent, isWatchChild, reportLoad, watch } from './watch.ts'
 /** While the REPL is up an error is something to show, not something to die of. */
 let interactive = false
 
+/** Everything on the standard input. On Windows an input that is already at its end is an error, not an empty read. */
+function readStdin(): string {
+    try {
+        return fs.readFileSync(0, 'utf8')
+    } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'EOF') return ''
+        throw error
+    }
+}
+
 function report(error: unknown): void {
     const colors = process.stderr.hasColors?.() ?? false
     process.stderr.write(`demoon: ${formatError(error, { colors })}\n`)
@@ -70,8 +80,7 @@ async function run(options: CliOptions): Promise<void> {
 
     // As for a file: without a byte order mark, and without a first line that is a shebang.
     const runStdin = () => {
-        const source = fs
-            .readFileSync(0, 'utf8')
+        const source = readStdin()
             .replace(/^\uFEFF/, '')
             .replace(/^#[^\n]*/, '')
         return demoon.runString(source, { name: '=stdin', args: options.scriptArgs })
