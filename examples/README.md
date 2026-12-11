@@ -16,6 +16,7 @@ this directory then links to.
 | ------------------------------ | -----------: | ------------------------------------------------------------------------ |
 | [basics](#basics)              |          330 | the bridge itself: values, classes, modules, promises, streams           |
 | [tasks-api](#tasks-api)        |        1,050 | a layered Express application; errors and validation across the boundary |
+| [bookmarks](#bookmarks)        |          300 | Hono, and JSX components written in Lua; a raised table as a form error  |
 | [chat](#chat)                  |          510 | long-lived connections and events; Lua objects keyed by JS ones          |
 | [blog](#blog)                  |          570 | calling into libraries that call back; a dev server with live reload     |
 | [weather](#weather)            |          490 | a command line tool; concurrent requests; retries; record and replay     |
@@ -70,6 +71,27 @@ Worth reading:
 - [`repositories/tasks.lua`](tasks-api/repositories/tasks.lua): `nil` against `null` where it
   matters most, between "not sent" and "set to nothing", and SQL built from fixed lists.
 - [`schemas.lua`](tasks-api/schemas.lua): zod schemas read almost the same as in TypeScript.
+
+## bookmarks
+
+A page of bookmarks rendered on the server, with tags to filter by and a form to add to it.
+
+**hono** · **hono/jsx** · **@hono/node-server**
+
+```sh
+$ npx demoon bookmarks/main.lua               # then open http://localhost:8787
+$ curl -s 'localhost:8787/api/bookmarks?tag=lua'
+```
+
+Worth reading:
+
+- [`jsx.lua`](bookmarks/jsx.lua): JSX is a call underneath, and forty lines give that call a Lua
+  shape, `h.li { class = 'done', 'text' }`: the named fields of a table are the props and the
+  numbered ones are the children.
+- [`views.lua`](bookmarks/views.lua): components are Lua functions from props to elements. Hono
+  calls them, so a list in the props is a JS array by then, and `ipairs` walks it all the same.
+- [`main.lua`](bookmarks/main.lua): handlers in the style of `fetch`, a middleware that awaits the
+  rest of the chain, and a form whose validation raises a table that `onError` renders from.
 
 ## chat
 

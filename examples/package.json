@@ -7,6 +7,7 @@
         "basics": "demoon basics/tour.lua",
         "tasks-api": "demoon tasks-api/main.lua",
         "tasks-api:smoke": "demoon tasks-api/smoke.lua",
+        "bookmarks": "demoon bookmarks/main.lua",
         "chat": "demoon chat/server.lua",
         "chat:bots": "demoon chat/bots.lua",
         "blog": "demoon blog/build.lua",
@@ -16,6 +17,7 @@
     },
     "dependencies": {
         "@faker-js/faker": "10.6.0",
+        "@hono/node-server": "2.1.11",
         "asciichart": "1.5.25",
         "bcryptjs": "3.0.3",
         "chalk": "6.0.1",
@@ -29,6 +31,7 @@
         "gray-matter": "4.0.3",
         "handlebars": "4.7.10",
         "highlight.js": "11.12.0",
+        "hono": "5.0.1",
         "jsonwebtoken": "9.0.3",
         "lodash": "4.18.1",
         "marked": "18.4.1",

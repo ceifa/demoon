@@ -139,6 +139,60 @@ describe('basics', () => {
     })
 })
 
+describe('bookmarks', () => {
+    it('main.lua renders its pages with components, and takes a form', async (context) => {
+        const server = await serve(context, ['bookmarks/main.lua'])
+        const form = (fields: Record<string, string>) =>
+            fetch(`${server.url}/bookmarks`, { method: 'POST', body: new URLSearchParams(fields), redirect: 'manual' })
+
+        const home = await fetch(server.url)
+        assert.equal(home.headers.get('content-type'), 'text/html; charset=UTF-8')
+        assert.match(home.headers.get('server-timing') ?? '', /^app;dur=[\d.]+$/)
+        const page = await home.text()
+        assert.match(
+            page,
+            /^<!doctype html><html lang="en"><head><meta charset="utf-8"\/><title>All · bookmarks<\/title>/,
+        )
+        assert.match(page, /<a href="https:\/\/www\.lua\.org\/manual\/5\.5\/">Lua 5\.5 reference manual<\/a>/)
+        // The style sheet is the one thing on the page that is not escaped.
+        assert.match(page, /<style>[^<]*h1 > a \{/)
+
+        const tagged = await (await fetch(`${server.url}/?tag=lua`)).text()
+        assert.match(tagged, /<title>#lua · bookmarks<\/title>/)
+        assert.match(tagged, /<a class="tag active" href="\/\?tag=lua">#lua<\/a>/)
+        assert.doesNotMatch(tagged, /nodejs\.org/)
+
+        // A table raised in a handler that awaits is the table the error handler renders from.
+        const refused = await form({ url: 'not an address', title: '<script>' })
+        assert.equal(refused.status, 422)
+        const again = await refused.text()
+        assert.match(again, /<p class="error">That does not look like the address of a web page\.<\/p>/)
+        assert.match(again, /value="not an address"/)
+        assert.match(again, /value="&lt;script&gt;"/)
+
+        const added = await form({ url: 'https://example.com/', title: 'An <em>example</em>', tags: 'Test, two-words' })
+        assert.equal(added.status, 303)
+        assert.equal(added.headers.get('location'), '/')
+        assert.match(await (await fetch(server.url)).text(), />An &lt;em&gt;example&lt;\/em&gt;<\/a>/)
+        assert.deepEqual(await json(fetch(`${server.url}/api/bookmarks?tag=two-words`)), {
+            count: 1,
+            bookmarks: [
+                { id: 4, url: 'https://example.com/', title: 'An <em>example</em>', tags: ['test', 'two-words'] },
+            ],
+        })
+
+        const removed = await fetch(`${server.url}/bookmarks/4/delete`, { method: 'POST', redirect: 'manual' })
+        assert.equal(removed.status, 303)
+        assert.deepEqual(await json(fetch(`${server.url}/api/bookmarks?tag=test`)), { count: 0, bookmarks: [] })
+
+        const missing = await fetch(`${server.url}/nowhere`)
+        assert.equal(missing.status, 404)
+        assert.match(await missing.text(), /<p>Nothing lives at \/nowhere\.<\/p>/)
+
+        assert.equal(await server.stop(), 0)
+    })
+})
+
 describe('tasks-api', () => {
     it('smoke.lua goes through every route of the API', async () => {
         const result = await run(['tasks-api/smoke.lua'])
